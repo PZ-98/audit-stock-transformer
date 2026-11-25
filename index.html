@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Audit Stock Transformer | Vision Ventures</title>
-    <link rel="stylesheet" href="style.css?v=2.0.8">
+    <link rel="stylesheet" href="style.css?v=3.3.0">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -104,7 +104,7 @@
             </a>
             <div class="logo-container">
                 <div class="logo-placeholder">VISION VENTURES</div>
-                <div class="app-title">ฟอร์มแปลงไฟล์สำหรับ Audit สาขา Version 3.1</div>
+                <div class="app-title">ฟอร์มแปลงไฟล์สำหรับ Audit สาขา Version 3.3</div>
                 <p style="color: var(--text-muted); font-size: 0.9rem;">
                     อัปโหลดและจัดรูปแบบข้อมูลเพื่อรองรับการตรวจนับสต็อกภายในสาขา</p>
             </div>
@@ -459,10 +459,53 @@
         </div>
     </div>
 
+    <!-- What's New Modal: shown on entering the converter until WHATS_NEW_SHOW_UNTIL (app.js) -->
+    <div id="whatsNewModal" class="modal-popup" role="dialog" aria-modal="true" aria-labelledby="whatsNewTitle">
+        <div class="modal-popup-content whats-new-content">
+            <div class="whats-new-icon-wrapper">
+                <div class="whats-new-icon-pulse"></div>
+                <svg xmlns="http://www.w3.org/2000/svg" class="whats-new-icon" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path
+                        d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z">
+                    </path>
+                    <path d="M20 3v4"></path>
+                    <path d="M22 5h-4"></path>
+                    <path d="M4 17v2"></path>
+                    <path d="M5 18H3"></path>
+                </svg>
+            </div>
+            <h2 id="whatsNewTitle" class="popup-title" style="color: var(--primary-dark);">มีอะไรใหม่ใน Version 3.3</h2>
+            <p class="popup-subtitle" style="margin-bottom: 1.25rem;">การปรับปรุงไฟล์ Excel สำหรับตรวจนับ</p>
+
+            <ol class="whats-new-list">
+                <li>
+                    <span class="whats-new-number">1</span>
+                    <div>
+                        <div class="whats-new-item-title">กลุ่ม "Other" ท้ายแท็บ Frame</div>
+                        <div class="whats-new-item-desc">บาร์โค้ด 16 หลักที่สแกนแล้วขึ้น "ไม่พบข้อมูล"
+                            จะไปแสดงในกลุ่ม Other ให้อัตโนมัติ พร้อมจำนวนที่สแกนได้</div>
+                    </div>
+                </li>
+                <li>
+                    <span class="whats-new-number">2</span>
+                    <div>
+                        <div class="whats-new-item-title">แจ้งเตือนบาร์โค้ดไม่ครบ</div>
+                        <div class="whats-new-item-desc">ถ้าบาร์โค้ดที่สแกนมีน้อยกว่า 16 หลัก ช่องนั้นจะเป็นสีแดง
+                            ให้ตรวจสอบและสแกนใหม่</div>
+                    </div>
+                </li>
+            </ol>
+
+            <button id="whatsNewOkBtn" class="btn-primary"
+                style="width: 100%; padding: 0.8rem; margin: 0; box-shadow: none;">รับทราบ</button>
+        </div>
+    </div>
+
     <!-- Hidden Print Area for PDF Generation -->
     <div id="printArea" class="print-only"></div>
 
-    <script src="app.js?v=2.0.8"></script>
+    <script src="app.js?v=3.3.0"></script>
 </body>
 
 </html>

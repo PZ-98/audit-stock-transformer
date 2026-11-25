@@ -428,9 +428,9 @@ function renderUploadZoneInactive() {
             <polyline points="17 8 12 3 7 8"></polyline>
             <line x1="12" y1="3" x2="12" y2="15"></line>
         </svg>
-        <p style="font-weight: 600;">ลากไฟล์ .xls หรือ .xlsx มาวางที่นี่</p>
+        <p style="font-weight: 600;">ลากไฟล์สต็อกระบบมาวางที่นี่</p>
         <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 0.5rem;">
-            หรือคลิกเพื่อเลือกไฟล์จากคอมพิวเตอร์ของคุณ</p>
+            หรือคลิกเพื่อเลือกไฟล์ (.xls, .xlsx)</p>
     `;
 }
 
@@ -933,13 +933,18 @@ async function exportToExcel(branchCode) {
     const activeCategories = getActiveExcelCategories();
 
     await createInstructionSheet(workbook);
-    // The scan sheet looks up the 'Frame' sheet, so only create it when that sheet exists
-    if (activeCategories.includes('Frame')) {
-        await createScanSheet(workbook);
+    // The scan sheet looks up the 'Frame' sheet, so only create it when that sheet exists.
+    // It is added here to keep its tab position, but its formulas need the Frame layout, so they are filled later.
+    const scanSheet = activeCategories.includes('Frame') ? createScanSheet(workbook) : null;
+
+    let frameStockLastRow = 0;
+    for (const cat of activeCategories) {
+        const stockLastRow = await createCategorySheet(workbook, cat, branchCode);
+        if (cat === 'Frame') frameStockLastRow = stockLastRow;
     }
 
-    for (const cat of activeCategories) {
-        await createCategorySheet(workbook, cat, branchCode);
+    if (scanSheet) {
+        await fillScanSheetFormulas(scanSheet, frameStockLastRow);
     }
 
     await createInfoSheet(workbook, branchCode);
@@ -969,26 +974,71 @@ async function createInfoSheet(workbook, branchCode) {
     await applySheetProtection(infoSheet);
 }
 
-async function createScanSheet(workbook) {
-    const scanSheet = workbook.addWorksheet('สแกน', { properties: { tabColor: { argb: 'FF5C5C5C' } } });
+// Scan sheet layout, shared with the Frame sheet formulas.
+// A: what was scanned, B: status, C (hidden): 'Other' numbering, D (hidden): A without surrounding spaces
+const SCAN_SHEET_NAME = 'สแกน';
+const SCAN_LAST_ROW = 5000;
+const SCAN_NOT_FOUND_TEXT = 'ไม่พบข้อมูล';
+// Shorter scans are highlighted; not-found scans of exactly this length go to the Frame 'Other' group
+const FRAME_BARCODE_LENGTH = 16;
+const OTHER_SLOT_COUNT = 100;
+// Formulas read the trimmed codes, so a space typed before or after a scan is ignored
+const SCAN_CODES_RANGE = `'${SCAN_SHEET_NAME}'!$D$2:$D$${SCAN_LAST_ROW}`;
+const SCAN_OTHER_INDEX_RANGE = `'${SCAN_SHEET_NAME}'!$C$2:$C$${SCAN_LAST_ROW}`;
+
+function createScanSheet(workbook) {
+    const scanSheet = workbook.addWorksheet(SCAN_SHEET_NAME, { properties: { tabColor: { argb: 'FF5C5C5C' } } });
     // Column A is Text so scanned barcodes keep leading zeros and digits beyond 15
     scanSheet.columns = [
         { header: 'รายการสแกน (Barcode)', key: 'barcode', width: 25, style: { numFmt: '@' } },
-        { header: 'สถานะ / รายละเอียดสินค้า', key: 'status', width: 45 }
+        { header: 'สถานะ / รายละเอียดสินค้า', key: 'status', width: 45 },
+        { header: 'ลำดับ Other', key: 'otherIndex', width: 12 },
+        { header: 'บาร์โค้ด (ตัดช่องว่าง)', key: 'trimmedBarcode', width: 25 }
     ];
+    // Helper columns for formulas, not meant for users
+    scanSheet.getColumn(3).hidden = true;
+    scanSheet.getColumn(4).hidden = true;
+
+    // Highlight scans shorter than a Frame barcode (usually a partial scan). Spaces are not counted.
+    scanSheet.addConditionalFormatting({
+        ref: `A2:B${SCAN_LAST_ROW}`,
+        rules: [{
+            type: 'expression',
+            formulae: [`AND($D2<>"",LEN($D2)<${FRAME_BARCODE_LENGTH})`],
+            style: {
+                fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFFC7CE' } },
+                font: { bold: true, color: { argb: 'FF9C0006' } }
+            }
+        }]
+    });
+
     const headerRow = scanSheet.getRow(1);
     headerRow.font = { bold: true };
     headerRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEEEEE' } };
     headerRow.getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEEEEE' } };
     headerRow.getCell(1).border = { bottom: { style: 'thin' } };
     headerRow.getCell(2).border = { bottom: { style: 'thin' } };
+    return scanSheet;
+}
 
-    for (let r = 2; r <= 5000; r++) {
+async function fillScanSheetFormulas(scanSheet, frameStockLastRow) {
+    // Stop at the last stock row: codes listed in the Frame 'Other' group come from this sheet,
+    // so looking them up here would make a circular reference
+    const frameLookupRange = `'Frame'!$D$3:$E$${frameStockLastRow}`;
+
+    for (let r = 2; r <= SCAN_LAST_ROW; r++) {
         const row = scanSheet.getRow(r);
         row.getCell(1).numFmt = '@';
         row.getCell(1).protection = { locked: false };
-        // A&"" forces a text lookup, since Frame codes are stored as text
-        row.getCell(2).value = { formula: `IF(A${r}="","",IFERROR(VLOOKUP(A${r}&"",'Frame'!D:E,2,FALSE),"ไม่พบข้อมูล"))` };
+        // Cells cannot clean what was typed without a macro, so formulas use this trimmed copy instead.
+        // TRIM also returns text, which matches the Frame codes stored as text.
+        row.getCell(4).value = { formula: `TRIM(A${r})` };
+        row.getCell(2).value = { formula: `IF(D${r}="","",IFERROR(VLOOKUP(D${r},${frameLookupRange},2,FALSE),"${SCAN_NOT_FOUND_TEXT}"))` };
+        // Number each distinct not-found code of FRAME_BARCODE_LENGTH (1, 2, 3...) on its first scan.
+        // SUMPRODUCT compares exact text; COUNTIF would read long digit-only codes as numbers and drop digits past 15.
+        row.getCell(3).value = {
+            formula: `IF(D${r}="","",IF(AND(LEN(D${r})=${FRAME_BARCODE_LENGTH},B${r}="${SCAN_NOT_FOUND_TEXT}",SUMPRODUCT(--(D$2:D${r}=D${r}))=1),MAX(C$1:C${r - 1})+1,""))`
+        };
     }
     await applySheetProtection(scanSheet);
 }
@@ -1007,12 +1057,15 @@ async function createInstructionSheet(workbook) {
         "4. จำนวนที่ยิงสแกนได้ในแท็บ 'สแกน' จะถูกนำไปคำนวณและป้อนในคอลัมน์ 'Actual Count' ของแท็บ 'Frame' ให้โดยอัตโนมัติ",
         "5. สำหรับสินค้าหมวดอื่นๆ (Lens, Contactlens, Accessories, น้ำยา): ให้ใช้วิธีนับมือแล้วกรอกลงในคอลัมน์ 'Actual Count' (ช่องสีขาว)",
         "6. ระบบจะคำนวณผลต่าง (Variance) และยอดรวมแยกตามแผนก/กลุ่มสินค้าให้โดยอัตโนมัติ",
-        "7. การจัดการรูปแบบ Group: สามารถใช้เครื่องหมาย (+) และ (-) ทางด้านซ้ายมือเพื่อย่อหรือขยายรายละเอียดในแต่ละแผนกได้"
+        "7. การจัดการรูปแบบ Group: สามารถใช้เครื่องหมาย (+) และ (-) ทางด้านซ้ายมือเพื่อย่อหรือขยายรายละเอียดในแต่ละแผนกได้",
+        `8. บาร์โค้ด ${FRAME_BARCODE_LENGTH} หลักที่สแกนแล้วขึ้น '${SCAN_NOT_FOUND_TEXT}' จะถูกย้ายไปแสดงในกลุ่ม 'Other' ท้ายแท็บ 'Frame' โดยอัตโนมัติ (ยอดระบบ = 0, นับได้ = จำนวนครั้งที่สแกน)`,
+        `9. ในแท็บ 'สแกน' หากบาร์โค้ดมีน้อยกว่า ${FRAME_BARCODE_LENGTH} หลัก ช่องนั้นจะเป็นสีแดง ให้ตรวจสอบและสแกนใหม่ (ช่องว่างที่เผลอกดก่อนหรือหลังสแกนจะไม่มีผลต่อการคำนวณ)`
     ];
+    const highlightedInstructions = new Set([1, 2, 3, 7, 8]);
     instructions.forEach((text, i) => {
         const row = insSheet.addRow(["", text]);
         row.font = { size: 12 };
-        if (i === 1 || i === 2 || i === 3) {
+        if (highlightedInstructions.has(i)) {
             row.getCell(2).font = { size: 12, bold: true, color: { argb: 'FF4F46E5' } };
         }
         insSheet.addRow([]);
@@ -1046,10 +1099,73 @@ async function createCategorySheet(workbook, cat, branchCode) {
     });
     setupSheetHeaders(worksheet, cat, branchCode, tabColor);
     populateSheetData(worksheet, cat);
+    const stockLastRow = worksheet.rowCount;
+    if (cat === 'Frame') {
+        addOtherGroup(worksheet);
+    }
     worksheet.columns = [
         { width: 15 }, { width: 10 }, { width: 10 }, { width: 25 }, { width: 45 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 25 }
     ];
     worksheet.autoFilter = `A2:I${worksheet.rowCount}`;
+    // Last row of the stock items, before any 'Other' group
+    return stockLastRow;
+}
+
+// Category sheets are not protected (protection would block expanding/collapsing groups),
+// so typing over the 'Other' formulas is rejected with data validation, like the title cell A1
+const OTHER_FORMULA_VALIDATION = {
+    type: 'custom',
+    allowBlank: false,
+    formulae: ['=FALSE'],
+    showErrorMessage: true,
+    errorStyle: 'error',
+    errorTitle: 'ไม่อนุญาตให้แก้ไข',
+    error: `กลุ่ม Other คำนวณจากแท็บ '${SCAN_SHEET_NAME}' อัตโนมัติ แก้ไขได้เฉพาะช่อง Remark`
+};
+
+// Frame 'Other' group: scanned codes that are not in the stock list.
+// Each slot k shows the code numbered k in the hidden column C of the scan sheet (see fillScanSheetFormulas).
+function addOtherGroup(worksheet) {
+    const deptRow = worksheet.addRow(['Dept Name: Other', '', '', '', '', 0, 0, 0, '']);
+    deptRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    deptRow.eachCell(cell => {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF404040' } };
+    });
+    for (let c = 1; c <= 8; c++) {
+        deptRow.getCell(c).dataValidation = OTHER_FORMULA_VALIDATION;
+    }
+
+    const startRow = worksheet.rowCount + 1;
+    for (let k = 1; k <= OTHER_SLOT_COUNT; k++) {
+        const row = worksheet.addRow([]);
+        const r = row.number;
+        row.outlineLevel = 1;
+        // Empty slots stay blank
+        const whenCodeFound = (formula) => ({ formula: `IF($D${r}="","",${formula})` });
+
+        row.getCell(1).value = whenCodeFound('"Frame"');
+        row.getCell(3).value = whenCodeFound('"Other"');
+        row.getCell(4).value = { formula: `IFERROR(INDEX(${SCAN_CODES_RANGE},MATCH(${k},${SCAN_OTHER_INDEX_RANGE},0)),"")` };
+        // The scanned code doubles as the description, since the product is not in the stock list
+        row.getCell(5).value = whenCodeFound(`$D${r}`);
+        row.getCell(6).value = whenCodeFound('0');
+        // Exact text count, for the same reason as the scan sheet's column C
+        row.getCell(7).value = whenCodeFound(`SUMPRODUCT(--(${SCAN_CODES_RANGE}=$D${r}))`);
+        row.getCell(8).value = whenCodeFound(`G${r}-F${r}`);
+        for (let c = 1; c <= 8; c++) {
+            row.getCell(c).dataValidation = OTHER_FORMULA_VALIDATION;
+        }
+        // Only Remark is editable
+        row.getCell(9).protection = { locked: false };
+    }
+    const endRow = worksheet.rowCount;
+
+    deptRow.getCell(5).value = {
+        formula: `IF(MAX(${SCAN_OTHER_INDEX_RANGE})>${OTHER_SLOT_COUNT},"มีรายการเกิน ${OTHER_SLOT_COUNT} รายการ ดูรายการที่เหลือในแท็บ '${SCAN_SHEET_NAME}'","")`
+    };
+    deptRow.getCell(6).value = { formula: `SUM(F${startRow}:F${endRow})` };
+    deptRow.getCell(7).value = { formula: `SUM(G${startRow}:G${endRow})` };
+    deptRow.getCell(8).value = { formula: `G${deptRow.number}-F${deptRow.number}` };
 }
 
 function setupSheetHeaders(worksheet, cat, branchCode, tabColor) {
@@ -1097,7 +1213,8 @@ function populateSheetData(worksheet, cat) {
             ]);
             row.outlineLevel = 1;
             if (cat === 'Frame') {
-                row.getCell(7).value = { formula: `COUNTIF('สแกน'!A:A, D${row.number})` };
+                // Count the trimmed scans, so a space typed with a scan still counts
+                row.getCell(7).value = { formula: `COUNTIF(${SCAN_CODES_RANGE}, D${row.number})` };
             } else {
                 row.getCell(7).value = item.actualCount !== undefined && item.actualCount !== null ? item.actualCount : null;
             }
@@ -1481,6 +1598,8 @@ function initDateNoticeModal() {
 
     okBtn.onclick = () => {
         modal.style.display = 'none';
+        // The what's new notice waits for this one (see showWhatsNewIfDue)
+        showWhatsNewIfDue();
     };
 
     if (isOutsideAuditPeriod()) {
@@ -1490,11 +1609,46 @@ function initDateNoticeModal() {
 
 initDateNoticeModal();
 
+// --- What's New Notice ---
+// Shown once per page load when the converter opens, until the end of December 2026 (viewer's local time)
+const WHATS_NEW_SHOW_UNTIL = new Date(2027, 0, 1);
+let whatsNewShown = false;
+
+function isWhatsNewActive(now = new Date()) {
+    return now < WHATS_NEW_SHOW_UNTIL;
+}
+
+function showWhatsNewIfDue() {
+    const modal = document.getElementById('whatsNewModal');
+    if (!modal || whatsNewShown || !isWhatsNewActive()) return;
+    if (!document.body.classList.contains('view-convert')) return;
+    // Never stack on the audit period notice; its OK button calls this again
+    const dateNotice = document.getElementById('dateNoticeModal');
+    if (dateNotice && dateNotice.style.display === 'flex') return;
+
+    whatsNewShown = true;
+    modal.style.display = 'flex';
+    const okBtn = document.getElementById('whatsNewOkBtn');
+    if (okBtn) setTimeout(() => okBtn.focus(), 100);
+}
+
+function initWhatsNewModal() {
+    const modal = document.getElementById('whatsNewModal');
+    const okBtn = document.getElementById('whatsNewOkBtn');
+    if (!modal || !okBtn) return;
+    okBtn.onclick = () => {
+        modal.style.display = 'none';
+    };
+}
+
+initWhatsNewModal();
+
 // --- Cover / Converter View Switching ---
 // The URL hash picks the view so the browser Back button returns to the cover.
 function syncViewWithHash() {
     document.body.classList.toggle('view-convert', location.hash === '#convert');
     window.scrollTo(0, 0);
+    showWhatsNewIfDue();
 }
 
 window.addEventListener('hashchange', syncViewWithHash);
