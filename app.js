@@ -999,12 +999,13 @@ function createScanSheet(workbook) {
     scanSheet.getColumn(3).hidden = true;
     scanSheet.getColumn(4).hidden = true;
 
-    // Highlight scans shorter than a Frame barcode (usually a partial scan). Spaces are not counted.
+    // Highlight not-found scans shorter than a Frame barcode: old barcodes, whose count branches enter by hand.
+    // Short codes that are found in stock are counted by the formulas, so they stay plain. Spaces are not counted.
     scanSheet.addConditionalFormatting({
         ref: `A2:B${SCAN_LAST_ROW}`,
         rules: [{
             type: 'expression',
-            formulae: [`AND($D2<>"",LEN($D2)<${FRAME_BARCODE_LENGTH})`],
+            formulae: [`AND($D2<>"",LEN($D2)<${FRAME_BARCODE_LENGTH},$B2="${SCAN_NOT_FOUND_TEXT}")`],
             style: {
                 fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFFC7CE' } },
                 font: { bold: true, color: { argb: 'FF9C0006' } }
@@ -1059,7 +1060,7 @@ async function createInstructionSheet(workbook) {
         "6. ระบบจะคำนวณผลต่าง (Variance) และยอดรวมแยกตามแผนก/กลุ่มสินค้าให้โดยอัตโนมัติ",
         "7. การจัดการรูปแบบ Group: สามารถใช้เครื่องหมาย (+) และ (-) ทางด้านซ้ายมือเพื่อย่อหรือขยายรายละเอียดในแต่ละแผนกได้",
         `8. บาร์โค้ด ${FRAME_BARCODE_LENGTH} หลักที่สแกนแล้วขึ้น '${SCAN_NOT_FOUND_TEXT}' จะถูกย้ายไปแสดงในกลุ่ม 'Other' ท้ายแท็บ 'Frame' โดยอัตโนมัติ (ยอดระบบ = 0, นับได้ = จำนวนครั้งที่สแกน)`,
-        `9. ในแท็บ 'สแกน' หากบาร์โค้ดมีน้อยกว่า ${FRAME_BARCODE_LENGTH} หลัก ช่องนั้นจะเป็นสีแดง ให้ตรวจสอบและสแกนใหม่ (ช่องว่างที่เผลอกดก่อนหรือหลังสแกนจะไม่มีผลต่อการคำนวณ)`
+        `9. ในแท็บ 'สแกน' หากบาร์โค้ดมีน้อยกว่า ${FRAME_BARCODE_LENGTH} หลัก (บาร์โค้ดเก่า) และขึ้น '${SCAN_NOT_FOUND_TEXT}' ช่องนั้นจะเป็นสีแดง ให้สแกนต่อจนครบ หลังจากสแกนทั้งหมดแล้ว ให้กรอกยอดที่นับได้ในช่อง 'Actual Count' ของสินค้านั้นในแท็บ 'Frame' ด้วยตนเอง (ช่องว่างที่เผลอกดก่อนหรือหลังสแกนจะไม่มีผลต่อการคำนวณ)`
     ];
     const highlightedInstructions = new Set([1, 2, 3, 7, 8]);
     instructions.forEach((text, i) => {
