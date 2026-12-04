@@ -85,10 +85,13 @@ body {
   margin-top: 0.5rem;
 }
 
-/* View switching: body.view-convert (set from the #convert hash) shows the converter */
+/* View switching: body.view-convert (#convert hash) shows the converter,
+   body.view-handover (#handover hash) shows the stock handover page */
 body.view-convert #coverView,
+body.view-handover #coverView,
 body:not(.view-convert) #converterView,
-body:not(.view-convert) .fab-stack {
+body:not(.view-handover) #handoverView,
+body:not(.view-convert):not(.view-handover) .fab-stack {
   display: none;
 }
 
@@ -221,6 +224,63 @@ body:not(.view-convert) .fab-stack {
 
 .cover-menu-item[target="_blank"]:hover .cover-menu-arrow {
   transform: translate(2px, -2px);
+}
+
+/* Menu groups: monthly audit (indigo) and stock handover (green) */
+.cover-group + .cover-group {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.cover-group-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--primary-dark);
+}
+
+.cover-group-title::before {
+  content: '';
+  flex-shrink: 0;
+  width: 4px;
+  height: 1.1em;
+  border-radius: 2px;
+  background: var(--primary);
+}
+
+.cover-group-handover .cover-group-title {
+  color: #047857; /* Emerald-700 */
+}
+
+.cover-group-handover .cover-group-title::before {
+  background: #059669; /* Emerald-600 */
+}
+
+.cover-group-handover .cover-menu-item {
+  border-color: #a7f3d0; /* Emerald-200 */
+  background: #f0fdf4;
+}
+
+.cover-group-handover .cover-menu-item:hover {
+  border-color: #059669;
+  background: #ecfdf5;
+}
+
+.cover-group-handover .cover-menu-item:focus-visible {
+  outline-color: #059669;
+}
+
+.cover-group-handover .cover-menu-icon {
+  background: #d1fae5; /* Emerald-100 */
+  color: #047857;
+}
+
+.cover-group-handover .cover-menu-item:hover .cover-menu-arrow {
+  color: #059669;
 }
 
 .cover-footer {
@@ -1475,6 +1535,179 @@ tr.dept-row td {
   text-align: left;
 }
 
+/* --- Stock Handover page (#handover, handover.js) --- */
+.handover-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem 1.25rem;
+}
+
+.handover-field-wide {
+  grid-column: 1 / -1;
+}
+
+#handoverView .settings-input {
+  background: white;
+  font-size: 0.95rem;
+}
+
+.handover-branch-input {
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 700;
+}
+
+.handover-field-error {
+  display: none;
+  color: #ef4444;
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-top: 0.35rem;
+}
+
+.handover-hint {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  margin-top: 1rem;
+}
+
+.handover-people-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.5rem;
+}
+
+.handover-people-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.handover-people-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.4rem;
+}
+
+.handover-person-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.handover-person-row {
+  display: grid;
+  grid-template-columns: 24px 1.4fr 1fr 32px;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.handover-person-index {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(79, 70, 229, 0.1);
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.handover-category-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.handover-category-item {
+  padding: 0.7rem 1rem;
+}
+
+.handover-category-name {
+  flex: 1;
+  font-weight: 600;
+}
+
+.handover-category-count {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.handover-category-total {
+  text-align: right;
+  font-weight: 700;
+  color: var(--primary-dark);
+  margin-bottom: 1rem;
+}
+
+.handover-category-total:empty {
+  display: none;
+}
+
+.handover-empty {
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+  text-align: center;
+  color: var(--text-muted);
+  background: var(--input-bg);
+  border: 1px dashed var(--primary-light);
+  border-radius: 12px;
+}
+
+.handover-code-box {
+  margin-bottom: 1.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #a7f3d0;
+  border-radius: 12px;
+  background: #f0fdf4;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.handover-code-box:has(.handover-code-display:empty) {
+  display: none;
+}
+
+.handover-code-display {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #047857;
+  margin-bottom: 0.25rem;
+}
+
+.handover-code-display strong {
+  font-size: 1.2rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.handover-code-display span {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+#handoverView .btn-primary:disabled,
+#handoverView .btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+  filter: none;
+}
+
+@media (max-width: 768px) {
+  .handover-form-grid,
+  .handover-people-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Hide print-only element in screen view */
 .print-only {
   display: none;
@@ -1607,5 +1840,384 @@ tr.dept-row td {
     border-bottom: 1px solid #333;
     margin-bottom: 5px;
     height: 30px;
+  }
+}
+
+/* --- Stock handover document (printed from #handover, see handover.js) ---
+   Compact two-column A4 list. Rules are scoped to .handover-doc so they override the
+   generic table/th/td screen styles without touching the audit report PDF above. */
+@media print {
+  @page handover {
+    size: A4 portrait;
+    margin: 8mm 8mm 11mm 8mm;
+
+    @bottom-left {
+      content: "ใบส่งมอบ Stock";
+      font-family: 'Prompt', sans-serif;
+      font-size: 7pt;
+      color: #64748b;
+    }
+
+    @bottom-right {
+      content: "หน้า " counter(page) " / " counter(pages);
+      font-family: 'Prompt', sans-serif;
+      font-size: 7pt;
+      color: #64748b;
+    }
+  }
+
+  .handover-doc {
+    page: handover;
+    font-family: 'Prompt', sans-serif;
+    font-size: 7pt;
+    line-height: 1.3;
+    color: #111827;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Dotted space to write in by hand */
+  .handover-doc .handover-blank {
+    display: inline-block;
+    min-width: 28mm;
+    height: 1em;
+    border-bottom: 0.6pt dotted #64748b;
+    vertical-align: baseline;
+  }
+
+  /* Header */
+  .handover-header {
+    border-bottom: 1.2pt solid #1e293b;
+    padding-bottom: 1.5mm;
+    margin-bottom: 2mm;
+  }
+
+  .handover-header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 4mm;
+  }
+
+  .handover-brand {
+    font-family: 'Poppins', sans-serif;
+    font-weight: 800;
+    font-size: 8pt;
+    letter-spacing: 0.3pt;
+    color: #3730a3;
+  }
+
+  .handover-title {
+    font-size: 12pt;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .handover-header-side {
+    text-align: right;
+  }
+
+  .handover-branch {
+    display: inline-block;
+    font-size: 8pt;
+    border: 1pt solid #1e293b;
+    border-radius: 1.5mm;
+    padding: 0.8mm 3mm;
+    white-space: nowrap;
+  }
+
+  .handover-header-code {
+    margin-top: 0.8mm;
+    font-size: 7pt;
+    color: #475569;
+    white-space: nowrap;
+  }
+
+  .handover-header-code strong {
+    color: #111827;
+    letter-spacing: 0.5pt;
+  }
+
+  .handover-branch strong {
+    font-size: 12pt;
+    letter-spacing: 0.5pt;
+  }
+
+  .handover-meta {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    gap: 0.5mm 8mm;
+    margin-top: 1.5mm;
+    font-size: 7.5pt;
+  }
+
+  .handover-meta span:first-child,
+  .handover-sign-meta span:first-child,
+  .handover-note span:first-child {
+    color: #64748b;
+    margin-right: 1.5mm;
+  }
+
+  .handover-meta-wide {
+    grid-column: 1 / -1;
+  }
+
+  /* Summary per category */
+  .handover-doc .handover-summary {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 2.5mm;
+  }
+
+  .handover-doc .handover-summary th,
+  .handover-doc .handover-summary td {
+    border: 0.5pt solid #94a3b8;
+    padding: 0.5mm 2mm;
+    font-size: 7.5pt;
+    line-height: 1.3;
+    text-align: right;
+    text-transform: none;
+    letter-spacing: normal;
+    color: #111827;
+    background: none;
+  }
+
+  .handover-doc .handover-summary thead th {
+    background: #f1f5f9;
+    font-weight: 700;
+  }
+
+  .handover-doc .handover-summary th:first-child {
+    text-align: left;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .handover-doc .handover-summary .handover-summary-total {
+    font-weight: 700;
+    background: #e2e8f0;
+  }
+
+  /* Item tables, flowing down two columns */
+  .handover-columns {
+    column-count: 2;
+    column-gap: 5mm;
+    column-rule: 0.5pt solid #e2e8f0;
+  }
+
+  .handover-doc .handover-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    margin-bottom: 2.5mm;
+  }
+
+  .handover-col-no { width: 6mm; }
+  /* Fits a 16-digit frame barcode on one line */
+  .handover-col-code { width: 28mm; }
+  .handover-col-qty { width: 9mm; }
+
+  .handover-doc .handover-table th,
+  .handover-doc .handover-table td {
+    padding: 0.3mm 1mm;
+    font-size: 7pt;
+    line-height: 1.3;
+    text-align: left;
+    text-transform: none;
+    letter-spacing: normal;
+    color: #111827;
+    background: none;
+    border: none;
+    border-bottom: 0.4pt solid #d1d5db;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .handover-doc .handover-table tr {
+    break-inside: avoid;
+  }
+
+  .handover-doc .handover-table .handover-cat-row th {
+    background: #334155;
+    color: #ffffff;
+    font-size: 8pt;
+    font-weight: 700;
+    padding: 0.7mm 1.5mm;
+    border-bottom: none;
+  }
+
+  .handover-cat-count {
+    float: right;
+    font-weight: 400;
+    font-size: 7pt;
+  }
+
+  .handover-doc .handover-table .handover-head-row th {
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 6.5pt;
+    font-weight: 600;
+    border-bottom: 0.6pt solid #94a3b8;
+  }
+
+  .handover-doc .handover-table .handover-dept-row td {
+    background: #e2e8f0;
+    font-weight: 700;
+    border-bottom: 0.6pt solid #94a3b8;
+  }
+
+  /* Keep a dept name with its first item */
+  .handover-doc .handover-table .handover-dept-row {
+    break-after: avoid;
+  }
+
+  .handover-dept-count {
+    font-weight: 400;
+    color: #475569;
+  }
+
+  .handover-doc .handover-table .handover-item-alt td {
+    background: #f8fafc;
+  }
+
+  .handover-doc .handover-table .handover-no {
+    text-align: right;
+    color: #94a3b8;
+    font-size: 6pt;
+  }
+
+  /* Long codes wrap rather than being cut off */
+  .handover-doc .handover-table .handover-code {
+    white-space: normal;
+    word-break: break-all;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .handover-doc .handover-table .handover-qty {
+    text-align: right;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Signatures */
+  .handover-sign {
+    break-inside: avoid;
+    margin-top: 2mm;
+    padding-top: 2mm;
+    border-top: 1.2pt solid #1e293b;
+    font-size: 7.5pt;
+  }
+
+  /* Totals and the hand-ticked result */
+  .handover-result {
+    border: 1pt solid #1e293b;
+    border-radius: 1.5mm;
+    padding: 1.2mm 2.5mm;
+  }
+
+  .handover-result-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 1mm 6mm;
+  }
+
+  .handover-result-row + .handover-result-row {
+    margin-top: 1.2mm;
+    padding-top: 1.2mm;
+    border-top: 0.5pt solid #cbd5e1;
+  }
+
+  .handover-result-label {
+    min-width: 30mm;
+    font-weight: 700;
+  }
+
+  .handover-result-row strong {
+    font-size: 9pt;
+  }
+
+  .handover-words {
+    color: #334155;
+  }
+
+  .handover-result-code {
+    margin-left: auto;
+  }
+
+  .handover-result-code strong {
+    letter-spacing: 0.5pt;
+  }
+
+  .handover-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 1.5mm;
+    font-size: 8pt;
+  }
+
+  .handover-box {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 3.2mm;
+    height: 3.2mm;
+    border: 0.8pt solid #1e293b;
+    border-radius: 0.5mm;
+  }
+
+  .handover-doc .handover-blank-short {
+    min-width: 12mm;
+  }
+
+  .handover-note {
+    display: flex;
+    margin-top: 1.5mm;
+  }
+
+  .handover-statement {
+    margin-top: 1.5mm;
+  }
+
+  .handover-doc .handover-note .handover-blank {
+    flex: 1;
+  }
+
+  .handover-sign-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3mm 4%;
+    margin-top: 3mm;
+  }
+
+  .handover-sign-box {
+    width: 22%;
+    text-align: center;
+  }
+
+  .handover-sign-role {
+    font-weight: 700;
+    font-size: 8pt;
+    margin-bottom: 8mm;
+  }
+
+  .handover-sign-line {
+    display: flex;
+    align-items: flex-end;
+    gap: 1.5mm;
+  }
+
+  .handover-sign-space {
+    flex: 1;
+    border-bottom: 0.6pt solid #1e293b;
+  }
+
+  .handover-sign-name {
+    margin-top: 1mm;
+  }
+
+  .handover-sign-meta {
+    margin-top: 0.8mm;
   }
 }
