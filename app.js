@@ -105,24 +105,29 @@ const CATEGORY_MAP = {
 const TARGET_CATEGORIES = ["Frame", "Lens", "Contactlens", "Service", "Accessories", "น้ำยา"];
 
 // UI Events
-dropZone.onclick = () => fileInput.click();
-fileInput.onchange = (e) => {
-    handleFile(e.target.files[0]);
-    e.target.value = ''; // Allow re-selecting the same file
-};
+// Click, file picker and drag & drop for an upload zone (shared with the handover page)
+function bindUploadZone(zone, input, onFile) {
+    zone.onclick = () => input.click();
+    input.onchange = (e) => {
+        onFile(e.target.files[0]);
+        e.target.value = ''; // Allow re-selecting the same file
+    };
 
-dropZone.ondragover = (e) => {
-    e.preventDefault();
-    dropZone.classList.add('dragover');
-};
+    zone.ondragover = (e) => {
+        e.preventDefault();
+        zone.classList.add('dragover');
+    };
 
-dropZone.ondragleave = () => dropZone.classList.remove('dragover');
+    zone.ondragleave = () => zone.classList.remove('dragover');
 
-dropZone.ondrop = (e) => {
-    e.preventDefault();
-    dropZone.classList.remove('dragover');
-    if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
-};
+    zone.ondrop = (e) => {
+        e.preventDefault();
+        zone.classList.remove('dragover');
+        if (e.dataTransfer.files.length) onFile(e.dataTransfer.files[0]);
+    };
+}
+
+bindUploadZone(dropZone, fileInput, (file) => handleFile(file));
 
 // Admin Logic
 adminBtn.onclick = () => {
@@ -398,9 +403,10 @@ function showUploadSuccessPopup(fileName, fileSize, patternType, dataGroup) {
     };
 }
 
-function renderUploadZoneActive(fileName) {
-    dropZone.classList.add('active-file');
-    dropZone.innerHTML = `
+// The upload zone helpers default to the converter's zone; the handover page passes its own
+function renderUploadZoneActive(fileName, zone = dropZone, input = fileInput) {
+    zone.classList.add('active-file');
+    zone.innerHTML = `
         <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none"
             stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
             style="margin-bottom: 1rem;">
@@ -408,19 +414,18 @@ function renderUploadZoneActive(fileName) {
             <polyline points="14 2 14 8 20 8"></polyline>
         </svg>
         <p style="font-weight: 600; color: #10b981; margin-bottom: 0.5rem;">กำลังใช้งานไฟล์:</p>
-        <p id="activeFileName" style="font-weight: 700; color: var(--text-main); font-size: 1.1rem; margin-bottom: 1rem;" class="text-truncate">${escapeHtml(fileName)}</p>
-        <button type="button" id="changeFileBtn" class="btn-secondary" style="display: inline-block; width: auto; padding: 0.5rem 1.5rem;">เปลี่ยนไฟล์</button>
+        <p style="font-weight: 700; color: var(--text-main); font-size: 1.1rem; margin-bottom: 1rem;" class="text-truncate">${escapeHtml(fileName)}</p>
+        <button type="button" class="btn-secondary change-file-btn" style="display: inline-block; width: auto; padding: 0.5rem 1.5rem;">เปลี่ยนไฟล์</button>
     `;
-    const btn = document.getElementById('changeFileBtn');
-    btn.onclick = (e) => {
+    zone.querySelector('.change-file-btn').onclick = (e) => {
         e.stopPropagation();
-        fileInput.click();
+        input.click();
     };
 }
 
-function renderUploadZoneInactive() {
-    dropZone.classList.remove('active-file');
-    dropZone.innerHTML = `
+function renderUploadZoneInactive(zone = dropZone) {
+    zone.classList.remove('active-file');
+    zone.innerHTML = `
         <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none"
             stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
             style="margin-bottom: 1rem;">
@@ -434,26 +439,31 @@ function renderUploadZoneInactive() {
     `;
 }
 
-function renderUploadZoneLoading() {
-    dropZone.style.opacity = "0.6";
-    dropZone.style.pointerEvents = "none";
-    dropZone.innerHTML = `
+function renderUploadZoneLoading(zone = dropZone) {
+    zone.style.opacity = "0.6";
+    zone.style.pointerEvents = "none";
+    zone.innerHTML = `
         <p style="font-weight: 600;">⌛ กำลังประมวลผลไฟล์... (Processing)</p>
     `;
 }
 
-function restoreUploadZoneEvents() {
-    dropZone.style.opacity = "1";
-    dropZone.style.pointerEvents = "all";
+function restoreUploadZoneEvents(zone = dropZone) {
+    zone.style.opacity = "1";
+    zone.style.pointerEvents = "all";
+}
+
+// Read the first sheet of an Inventory file and detect its layout (shared with the handover page)
+function readStockWorkbook(arrayBuffer) {
+    const data = new Uint8Array(arrayBuffer);
+    const workbook = XLSX.read(data, { type: 'array' });
+    const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+    return { rows, result: detectPattern(rows) };
 }
 
 function parseAndProcessExcel(file, arrayBuffer) {
     try {
-        const data = new Uint8Array(arrayBuffer);
-        const workbook = XLSX.read(data, { type: 'array' });
-        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-        const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-        const result = detectPattern(json);
+        const { rows: json, result } = readStockWorkbook(arrayBuffer);
 
         if (result && result.type) {
             processRawData(json, result, file.name, file.size);
@@ -570,7 +580,11 @@ function showError() {
 
 function showFormatError(missingColumns = []) {
     showError();
+    showFormatErrorToast(missingColumns);
+}
 
+// Toast only, without the converter's error banner (also used by the handover page)
+function showFormatErrorToast(missingColumns = []) {
     // Build a descriptive toast message with solutions
     let title = 'รูปแบบไฟล์ไม่ถูกต้อง';
     let body = 'ระบบไม่สามารถตรวจพบข้อมูลที่จำเป็นได้ครบถ้วน:\n';
@@ -649,7 +663,15 @@ function resetState() {
     renderUploadZoneInactive();
 }
 
-function processLegacyRow(row, currentDeptState) {
+// Rows are collected into `target`, an object of dept name -> items
+function addGroupedItem(target, item) {
+    if (!target[item.dept]) {
+        target[item.dept] = [];
+    }
+    target[item.dept].push(item);
+}
+
+function processLegacyRow(row, currentDeptState, target) {
     if (!row || row.length === 0) return;
     const firstCell = String(row[0] || '').trim();
 
@@ -669,11 +691,7 @@ function processLegacyRow(row, currentDeptState) {
     const code = String(row[3]).trim();
     const finalDeptName = getMappedName(cat, currentDeptState.name, code);
 
-    if (!groupedData[finalDeptName]) {
-        groupedData[finalDeptName] = [];
-    }
-
-    groupedData[finalDeptName].push({
+    addGroupedItem(target, {
         category: cat,
         type: String(row[1] ?? '').trim(),
         dept: finalDeptName,
@@ -683,14 +701,14 @@ function processLegacyRow(row, currentDeptState) {
     });
 }
 
-function processLegacyData(rows) {
+function processLegacyData(rows, target) {
     const currentDeptState = { name: null };
     rows.forEach(row => {
-        processLegacyRow(row, currentDeptState);
+        processLegacyRow(row, currentDeptState, target);
     });
 }
 
-function processFlatTableRow(row, mapping) {
+function processFlatTableRow(row, mapping, target) {
     if (!row || !row[mapping.code]) return;
 
     const rawCat = mapping.groupName !== undefined ? String(row[mapping.groupName] || '').trim() : '';
@@ -702,11 +720,7 @@ function processFlatTableRow(row, mapping) {
     const code = String(row[mapping.code]).trim();
     const finalDeptName = getMappedName(cat, rawDept, code);
 
-    if (!groupedData[finalDeptName]) {
-        groupedData[finalDeptName] = [];
-    }
-
-    groupedData[finalDeptName].push({
+    addGroupedItem(target, {
         category: cat,
         type: mapping.groupCode !== undefined ? String(row[mapping.groupCode] || '').trim() : '',
         dept: finalDeptName,
@@ -716,11 +730,23 @@ function processFlatTableRow(row, mapping) {
     });
 }
 
-function processFlatTableData(rows, result) {
+function processFlatTableData(rows, result, target) {
     const { headerRowIndex, mapping } = result;
     for (let i = headerRowIndex + 1; i < rows.length; i++) {
-        processFlatTableRow(rows[i], mapping);
+        processFlatTableRow(rows[i], mapping, target);
     }
+}
+
+// Group stock rows by mapped dept name: dept -> items.
+// Shared by the converter and the handover page, so both apply the same rules and brand mappings.
+function buildGroupedData(rows, result) {
+    const target = {};
+    if (result.type === 'LEGACY_DEPT_MARKER') {
+        processLegacyData(rows, target);
+    } else if (result.type === 'FLAT_TABLE') {
+        processFlatTableData(rows, result, target);
+    }
+    return target;
 }
 
 // Read the report period from the title rows,
@@ -747,13 +773,7 @@ function processRawData(rows, result, fileName, fileSize) {
 
 function rebuildGroupedData() {
     if (!rawStockRows || !rawStockResult) return;
-    groupedData = {};
-    const pattern = rawStockResult.type;
-    if (pattern === 'LEGACY_DEPT_MARKER') {
-        processLegacyData(rawStockRows);
-    } else if (pattern === 'FLAT_TABLE') {
-        processFlatTableData(rawStockRows, rawStockResult);
-    }
+    groupedData = buildGroupedData(rawStockRows, rawStockResult);
     updatePreview();
 }
 
@@ -1261,6 +1281,18 @@ function getExportFilename(branchCode) {
         : `Audit_Stock_${dateStr}.xlsx`;
 }
 
+// Branch code check for an upper-cased, letters-and-digits-only value (shared with the handover page).
+// Returns null when empty, '' when valid, otherwise the message to show.
+function getBranchCodeError(value) {
+    if (value.length === 0) return null;
+    if (!/^[BMPGQC]/i.test(value)) return "❌ ต้องขึ้นต้นด้วยตัวอักษร B, M, P, G, Q หรือ C เท่านั้น";
+    if (value.length < 5) return "❌ ต้องระบุตัวเลขตามหลังอีก 4 หลัก (เช่น B0001)";
+    if (!/^[BMPGQC]\d{4}$/.test(value)) {
+        return "❌ รูปแบบไม่ถูกต้อง ต้องเป็น Bxxxx, Mxxxx, Pxxxx, Gxxxx, Qxxxx หรือ Cxxxx (เช่น B0001, P5001, Q0001, C0001)";
+    }
+    return '';
+}
+
 const branchCodeModal = document.getElementById('branchCodeModal');
 const branchInput = document.getElementById('branchInput');
 const branchInputError = document.getElementById('branchInputError');
@@ -1290,37 +1322,19 @@ if (branchCodeModal) {
     };
 
     branchInput.addEventListener('input', (e) => {
-        let value = e.target.value;
-        const cleaned = value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+        const raw = e.target.value;
+        const lettersAndDigits = raw.replace(/[^a-zA-Z0-9]/g, '');
+        const cleaned = lettersAndDigits.toUpperCase();
+        if (raw !== cleaned) e.target.value = cleaned;
 
-        if (value !== cleaned) {
-            e.target.value = cleaned;
-            value = cleaned;
-            branchInputError.textContent = "⚠️ กรุณากรอกเฉพาะภาษาอังกฤษและตัวเลขเท่านั้น";
-            branchInputError.style.display = 'block';
-            return;
-        }
+        // The button follows the cleaned value even when characters were removed,
+        // so typing over a valid code with Thai text cannot leave it enabled
+        const error = getBranchCodeError(cleaned);
+        submitBranchBtn.disabled = error !== '';
 
-        const pattern = /^[BMPGQC]\d{4}$/;
-        if (value.length === 0) {
-            branchInputError.style.display = 'none';
-            submitBranchBtn.disabled = true;
-        } else if (!/^[BMPGQC]/i.test(value)) {
-            branchInputError.textContent = "❌ ต้องขึ้นต้นด้วยตัวอักษร B, M, P, G, Q หรือ C เท่านั้น";
-            branchInputError.style.display = 'block';
-            submitBranchBtn.disabled = true;
-        } else if (value.length < 5) {
-            branchInputError.textContent = "❌ ต้องระบุตัวเลขตามหลังอีก 4 หลัก (เช่น B0001)";
-            branchInputError.style.display = 'block';
-            submitBranchBtn.disabled = true;
-        } else if (!pattern.test(value)) {
-            branchInputError.textContent = "❌ รูปแบบไม่ถูกต้อง ต้องเป็น Bxxxx, Mxxxx, Pxxxx, Gxxxx, Qxxxx หรือ Cxxxx (เช่น B0001, P5001, Q0001, C0001)";
-            branchInputError.style.display = 'block';
-            submitBranchBtn.disabled = true;
-        } else {
-            branchInputError.style.display = 'none';
-            submitBranchBtn.disabled = false;
-        }
+        const message = lettersAndDigits !== raw ? "⚠️ กรุณากรอกเฉพาะภาษาอังกฤษและตัวเลขเท่านั้น" : error;
+        branchInputError.textContent = message || '';
+        branchInputError.style.display = message ? 'block' : 'none';
     });
 
     branchInput.addEventListener('keypress', (e) => {
@@ -1331,6 +1345,7 @@ if (branchCodeModal) {
 
     submitBranchBtn.onclick = async () => {
         const branchCode = branchInput.value.trim().toUpperCase();
+        if (getBranchCodeError(branchCode) !== '') return;
         branchCodeModal.style.display = 'none';
         let isSaved = false;
         try {
@@ -1644,10 +1659,18 @@ function initWhatsNewModal() {
 
 initWhatsNewModal();
 
-// --- Cover / Converter View Switching ---
+// --- Cover / Converter / Handover View Switching ---
 // The URL hash picks the view so the browser Back button returns to the cover.
+// Keep in step with the inline script at the top of <body> in index.html.
+const VIEW_CLASS_BY_HASH = {
+    '#convert': 'view-convert',
+    '#handover': 'view-handover'
+};
+
 function syncViewWithHash() {
-    document.body.classList.toggle('view-convert', location.hash === '#convert');
+    Object.entries(VIEW_CLASS_BY_HASH).forEach(([hash, viewClass]) => {
+        document.body.classList.toggle(viewClass, location.hash === hash);
+    });
     window.scrollTo(0, 0);
     showWhatsNewIfDue();
 }
